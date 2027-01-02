@@ -21,6 +21,7 @@ schemes across cogs and runners):
     3. ./data relative to the current working directory
 """
 
+import contextlib
 import ctypes
 import errno
 import json
@@ -144,18 +145,18 @@ def save_json_state(path, data) -> bool:
         fd, tmp_name = tempfile.mkstemp(
             dir=path.parent, prefix=f".{path.name}.", suffix='.tmp'
         )
+        completed = False
         try:
             with os.fdopen(fd, 'w', encoding='utf-8') as f:
                 json.dump(data, f, indent=2)
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp_name, path)
-        except BaseException:
-            try:
-                os.unlink(tmp_name)
-            except OSError:
-                pass
-            raise
+            completed = True
+        finally:
+            if not completed:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp_name)
         return True
     except OSError as e:
         logger.error(f"Failed to save state to {path}: {e}")
